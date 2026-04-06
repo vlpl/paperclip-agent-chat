@@ -13,6 +13,60 @@ import {
 } from "@paperclipai/plugin-sdk/ui";
 import { marked } from "marked";
 
+
+// ---------------------------------------------------------------------------
+// Internationalization (i18n)
+// ---------------------------------------------------------------------------
+const translations = {
+  en: {
+    title: "Agent Chat",
+    loadingAgents: "Loading agents…",
+    noAgentSelected: "Select an agent to start chatting",
+    clearHistory: "Clear history",
+    confirmClear: "Clear chat history with this agent?",
+    send: "Send",
+    thinking: "Thinking…",
+    sendHint: "Ctrl+Enter to send",
+    filterAll: "📋 All",
+    filterFavorites: "⭐ Favorites",
+    addFavorite: "Add to favorites",
+    removeFavorite: "Remove from favorites",
+    you: "You",
+    error: "Error",
+    agent: "Agent",
+    emptyStateHint: "They have full access to their workspace, project files, and tools.",
+  },
+  ru: {
+    title: "Чат с агентом",
+    loadingAgents: "Загрузка агентов…",
+    noAgentSelected: "Выберите агента для начала общения",
+    clearHistory: "Очистить историю",
+    confirmClear: "Очистить историю чата с этим агентом?",
+    send: "Отправить",
+    thinking: "Думает…",
+    sendHint: "Ctrl+Enter для отправки",
+    filterAll: "📋 Все",
+    filterFavorites: "⭐ Избранные",
+    addFavorite: "Добавить в избранное",
+    removeFavorite: "Удалить из избранного",
+    you: "Вы",
+    error: "Ошибка",
+    agent: "Агент",
+    emptyStateHint: "У них есть полный доступ к рабочему пространству, файлам проекта и инструментам.",
+  },
+};
+
+const getUserLanguage = () => {
+  if (typeof navigator === "undefined") return "en";
+  const lang = navigator.language || navigator.userLanguage;
+  return lang.startsWith("ru") ? "ru" : "en";
+};
+
+const currentLang = getUserLanguage();
+const langData = translations[currentLang] || translations.en;
+const t = (key) => langData[key] || translations.en[key];
+
+
 // Configure marked for safe, clean output
 marked.setOptions({
   breaks: true,       // GFM line breaks
@@ -37,11 +91,13 @@ const STYLES = `
 .ac-sidebar {
   width: 260px;
   min-width: 220px;
+  max-height: 100vh;
   border-right: 1px solid var(--color-border, #e5e7eb);
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-subtle, #fafafa);
+  background: var(--color-bg-subtle, var(--color-bg-secondary, #fafafa));
   flex-shrink: 0;
+  overflow: hidden;
 }
 .ac-sidebar-header {
   padding: 16px 16px 12px;
@@ -55,10 +111,12 @@ const STYLES = `
 .ac-sidebar-list {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
 }
 .ac-agent-btn {
   display: flex;
@@ -105,6 +163,24 @@ const STYLES = `
 .ac-status-dot.active { background: #22c55e; }
 .ac-status-dot.idle { background: #f59e0b; }
 .ac-status-dot.other { background: #94a3b8; }
+/* Filter & Star buttons */
+.ac-filter-btn { margin-left: auto; border: 1px solid var(--color-border, #e5e7eb); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--color-text-subtle, #6b7280); background: transparent; transition: all 0.1s; }
+.ac-filter-btn:hover { border-color: var(--color-primary, #3b82f6); color: var(--color-primary, #3b82f6); }
+.ac-filter-btn.active { background: var(--color-primary, #3b82f6) !important; color: #fff !important; border-color: var(--color-primary, #3b82f6) !important; }
+.ac-star-btn { border: none; background: transparent; cursor: pointer; font-size: 16px; opacity: 0.4; padding: 0 4px; transition: all 0.1s; }
+.ac-star-btn:hover { opacity: 1 !important; transform: scale(1.2); }
+/* Custom scrollbar for agent list */
+.ac-sidebar-list::-webkit-scrollbar { width: 6px; }
+.ac-sidebar-list::-webkit-scrollbar-track { background: transparent; }
+.ac-sidebar-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 3px; }
+.ac-sidebar-list::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.3); }
+
+@media (prefers-color-scheme: dark) {
+  .ac-sidebar-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); }
+  .ac-sidebar-list::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+}
+
+
 
 /* Right: Chat Area */
 .ac-chat {
@@ -258,13 +334,14 @@ const STYLES = `
   font-family: inherit;
   font-size: 14px;
   line-height: 1.45;
-  background: var(--color-bg, #fff);
-  color: inherit;
+  background: var(--color-bg, var(--color-bg-subtle, #fff));
+  color: var(--color-text, inherit);
   outline: none;
   box-sizing: border-box;
   min-height: 48px;
   max-height: 200px;
 }
+.ac-textarea::placeholder { color: var(--color-text-subtle, #9ca3af); }
 .ac-textarea:focus { border-color: var(--color-primary, #3b82f6); box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
 .ac-textarea:disabled { opacity: 0.6; cursor: not-allowed; }
 .ac-send-btn {
@@ -358,6 +435,23 @@ const STYLES = `
   font-size: 15px;
 }
 .ac-no-agent-icon { font-size: 40px; opacity: 0.3; }
+
+/* Dark mode overrides — Paperclip may not set all CSS variables */
+@media (prefers-color-scheme: dark) {
+  .ac-sidebar { background: var(--color-bg-subtle, #1e1e2e); }
+  .ac-textarea { background: var(--color-bg, #1e1e2e); color: var(--color-text, #e0e0e0); border-color: var(--color-border, #3a3a4a); }
+  .ac-textarea::placeholder { color: var(--color-text-subtle, #888); }
+  .ac-agent-btn { color: var(--color-text, #e0e0e0); }
+  .ac-agent-btn:hover { background: var(--color-bg-hover, rgba(255,255,255,0.06)); }
+  .ac-agent-title { color: var(--color-text-subtle, #888); }
+  .ac-msg.agent .ac-bubble { background: var(--color-bg-secondary, #2a2a3a); color: var(--color-text, #e0e0e0); }
+  .ac-typing { background: var(--color-bg-secondary, #2a2a3a); }
+  .ac-bubble code { background: rgba(255,255,255,0.08); }
+  .ac-bubble pre { background: rgba(255,255,255,0.08); }
+  .ac-bubble th { background: rgba(255,255,255,0.05); }
+  .ac-bubble th, .ac-bubble td { border-color: var(--color-border, #3a3a4a); }
+  .ac-bubble blockquote { border-left-color: var(--color-border, #3a3a4a); }
+}
 `;
 
 let stylesInjected = false;
@@ -394,7 +488,7 @@ function renderMarkdown(text) {
 
 function MessageBubble({ msg, agentName }) {
   const roleClass = msg.role === "user" ? "user" : msg.role === "error" ? "error" : "agent";
-  const label = msg.role === "user" ? "You" : msg.role === "error" ? "Error" : (agentName || "Agent");
+  const label = msg.role === "user" ? t("you") : msg.role === "error" ? t("error") : (agentName || t("agent"));
   // Render markdown for agent/error messages; keep user messages as plain text
   const bubble = msg.role === "user"
     ? h("div", { className: "ac-bubble" }, msg.text)
@@ -418,6 +512,14 @@ export function AgentChatPage({ context }) {
   // Local messages lets us show user message + agent reply instantly
   // without waiting for a data refresh round-trip.
   const [localMessages, setLocalMessages] = useState([]);
+  // Favorites state
+  const [favorites, setFavorites] = useState(() => {
+    try {
+      const stored = localStorage.getItem("agent-chat-favorites");
+      return stored ? JSON.parse(stored) : {};
+    } catch { return {}; }
+  });
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -540,13 +642,25 @@ export function AgentChatPage({ context }) {
 
   const handleClear = useCallback(async () => {
     if (!selectedAgentId || !companyId) return;
-    if (!confirm("Clear chat history with this agent?")) return;
+    if (!confirm(t("confirmClear"))) return;
     try {
       await clearHistory({ agentId: selectedAgentId, companyId });
       setLocalMessages([]);
       historyResult.refresh();
     } catch { /* ignore */ }
   }, [selectedAgentId, companyId, clearHistory, historyResult]);
+
+    const handleToggleFavorite = useCallback((e, agentId) => {
+    e.stopPropagation();
+    setFavorites(prev => {
+      const newVal = !prev[agentId];
+      const favs = { ...prev };
+      if (newVal) favs[agentId] = true;
+      else delete favs[agentId];
+      localStorage.setItem("agent-chat-favorites", JSON.stringify(favs));
+      return favs;
+    });
+  }, []);
 
   // Auto-resize textarea
   const handleInput = useCallback((e) => {
@@ -557,17 +671,25 @@ export function AgentChatPage({ context }) {
   }, []);
 
   const agents = Array.isArray(agentsResult.data) ? agentsResult.data : [];
+  const filteredAgents = showFavoritesOnly
+    ? agents.filter((a) => favorites[a.id])
+    : agents;
   const selectedAgent = agents.find((a) => a.id === selectedAgentId);
 
   return h("div", { className: "ac-page" },
     // ---- Left sidebar: agent list ----
     h("div", { className: "ac-sidebar" },
       h("div", { className: "ac-sidebar-header" },
-        h("span", null, "Agent Chat"),
+        h("span", null, t("title")),
+        h("button", {
+          className: "ac-filter-btn" + (showFavoritesOnly ? " active" : ""),
+          onClick: () => setShowFavoritesOnly(!showFavoritesOnly),
+          title: showFavoritesOnly ? "Показать всех" : "Показать избранные",
+        }, showFavoritesOnly ? t("filterFavorites") : t("filterAll")),
       ),
       h("div", { className: "ac-sidebar-list" },
-        agentsResult.loading && h("div", { style: { padding: "8px 12px", color: "#9ca3af", fontSize: "13px" } }, "Loading agents\u2026"),
-        agents.map((agent) =>
+        agentsResult.loading && h("div", { style: { padding: "8px 12px", color: "#9ca3af", fontSize: "13px" } }, t("loadingAgents")),
+        filteredAgents.map((agent) =>
           h("button", {
             key: agent.id,
             className: `ac-agent-btn${selectedAgentId === agent.id ? " selected" : ""}`,
@@ -575,7 +697,14 @@ export function AgentChatPage({ context }) {
           },
             h("span", { className: `ac-status-dot ${statusDotClass(agent.status)}` }),
             h("div", { style: { flex: 1, minWidth: 0 } },
-              h("div", { className: "ac-agent-name" }, agent.name),
+              h("div", { className: "ac-agent-name", style: { display: "flex", alignItems: "center", gap: "6px" } },
+              agent.name,
+              h("button", {
+                className: "ac-star-btn",
+                onClick: (e) => handleToggleFavorite(e, agent.id),
+                title: favorites[agent.id] ? t("removeFavorite") : t("addFavorite"),
+              }, favorites[agent.id] ? "⭐" : "☆")
+            ),
             )
           )
         )
@@ -586,7 +715,7 @@ export function AgentChatPage({ context }) {
     !selectedAgentId
       ? h("div", { className: "ac-no-agent" },
           h("div", { className: "ac-no-agent-icon" }, "\uD83D\uDCAC"),
-          h("div", null, "Select an agent to start chatting"),
+          h("div", null, t("noAgentSelected")),
         )
       : h("div", { className: "ac-chat" },
           // Header
@@ -598,7 +727,7 @@ export function AgentChatPage({ context }) {
                 h("span", null, selectedAgent?.status ?? "unknown"),
               ),
             ),
-            h("button", { className: "ac-clear-btn", onClick: handleClear }, "Clear history"),
+            h("button", { className: "ac-clear-btn", onClick: handleClear }, t("clearHistory")),
           ),
 
           // Messages
@@ -606,8 +735,8 @@ export function AgentChatPage({ context }) {
             messages.length === 0 && !isSending
               ? h("div", { className: "ac-empty" },
                   h("div", { className: "ac-empty-icon" }, "\uD83C\uDF0A"),
-                  h("div", null, `Start a conversation with ${selectedAgent?.name ?? "this agent"}`),
-                  h("div", { className: "ac-empty-hint" }, "They have full access to their workspace, project files, and tools."),
+                  h("div", null, `${currentLang === "ru" ? "Начать разговор с" : "Start a conversation with"} ${selectedAgent?.name ?? "this agent"}`),
+                  h("div", { className: "ac-empty-hint" }, t("emptyStateHint")),
                 )
               : messages.map((msg, i) => h(MessageBubble, { key: i, msg, agentName: selectedAgent?.name })),
 
@@ -616,7 +745,7 @@ export function AgentChatPage({ context }) {
               h("div", { className: "ac-typing-dot" }),
               h("div", { className: "ac-typing-dot" }),
               h("div", { className: "ac-typing-dot" }),
-              h("span", { className: "ac-typing-label" }, `${selectedAgent?.name ?? "Agent"} is thinking\u2026`),
+              h("span", { className: "ac-typing-label" }, `${selectedAgent?.name ?? "Agent"} ${currentLang === "ru" ? "думает…" : "is thinking…"}`),
             ),
 
             h("div", { ref: messagesEndRef }),
@@ -628,7 +757,7 @@ export function AgentChatPage({ context }) {
               h("textarea", {
                 ref: textareaRef,
                 className: "ac-textarea",
-                placeholder: `Message ${selectedAgent?.name ?? "agent"}\u2026`,
+                placeholder: `${currentLang === "ru" ? "Сообщение" : "Message"} ${selectedAgent?.name ?? "agent"}…`,
                 value: draftMessage,
                 disabled: isSending,
                 onChange: handleInput,
@@ -639,9 +768,9 @@ export function AgentChatPage({ context }) {
                 className: "ac-send-btn",
                 disabled: !draftMessage.trim() || isSending,
                 onClick: handleSend,
-              }, isSending ? "Thinking\u2026" : "Send"),
+              }, isSending ? t("thinking") : t("send")),
             ),
-            h("div", { className: "ac-input-hint" }, "Ctrl+Enter to send"),
+            h("div", { className: "ac-input-hint" }, t("sendHint")),
           ),
         ),
   );
@@ -662,7 +791,7 @@ export function AgentChatSidebarLink({ context }) {
     style: {
       display: "flex",
       alignItems: "center",
-      gap: "10px",
+      gap: "8px",
       padding: "8px 12px",
       fontSize: "13px",
       fontWeight: 500,
@@ -674,6 +803,6 @@ export function AgentChatSidebarLink({ context }) {
     },
   },
     h("span", { style: { fontSize: "15px" } }, "\uD83D\uDCAC"),
-    h("span", null, "Agent Chat"),
+    h("span", null, t("title")),
   );
 }
